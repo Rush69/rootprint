@@ -1,0 +1,148 @@
+{
+  "product": "Rootprint",
+  "tagline": "Know the root cause before you file.",
+  "exported_at": "2026-12-26T07:41:28.303Z",
+  "sample_findings": true,
+  "architecture": {
+    "sprite_keys": 0,
+    "gateway": [
+      "Pinecone"
+    ],
+    "index": "rootprint-mem",
+    "model": "llama-text-embed-v2"
+  },
+  "ledger_append_only": [
+    {
+      "id": "LG-0013",
+      "ts": "2026-12-26T07:13:56.819Z",
+      "prev_hash": "0d3ce5cfdc37a564f7786204e5b482c9a27861740012e6b02bbec5deda4c0156",
+      "decision": "WATCH",
+      "finding": "FINDING TITLE: Drone geofence check uses stale cached airport list after region change",
+      "similarity": 1,
+      "topMatch": "UL-LG-0012",
+      "hash": "2613ed8c4410de158ecb8d16c4516f80a0c819c6024bc8141fa3d428339ed1ad"
+    },
+    {
+      "id": "LG-0012",
+      "ts": "2026-12-26T07:13:39.231Z",
+      "prev_hash": "c292c5a85ce873da086694b447983129e004d6cf9bbda2fc456eaa58ad7a993c",
+      "decision": "FILE",
+      "finding": "FINDING TITLE: Drone geofence check uses stale cached airport list after region change",
+      "similarity": 0.3096974790096283,
+      "topMatch": "UL-LG-0006",
+      "findingHash": "aa537679b15f72ad6398dc065d67c8602055e1981710a61c4dd2edf3b946c2e2",
+      "hash": "0d3ce5cfdc37a564f7786204e5b482c9a27861740012e6b02bbec5deda4c0156"
+    },
+    {
+      "id": "LG-0011",
+      "ts": "2026-12-26T07:10:43.597Z",
+      "prev_hash": "895df8657ab0dd73a7fe2b65a4f6ea3f6428a1c3f667362b2bc9ca9e7b705be9",
+      "decision": "FILE",
+      "finding": "FINDING TITLE: Bluetooth thermal printer pairing code leaks in receipt footer",
+      "similarity": 0.3508012294769287,
+      "topMatch": "UL-LG-0006",
+      "findingHash": "1d4cbc349d7e2c628b3779dd6992cb8f5d0da20dce55181138c62dd42d9acdaf",
+      "hash": "c292c5a85ce873da086694b447983129e004d6cf9bbda2fc456eaa58ad7a993c"
+    },
+    {
+      "id": "LG-0010",
+      "ts": "2026-12-26T07:08:17.084Z",
+      "prev_hash": "32d887c11722f7da4baec578964e95eb7bf65095a8aafbd4f00b73d657ff6e8a",
+      "decision": "FILE",
+      "finding": "FINDING TITLE: WebAuthn passkey counter rollback allows cloned authenticator reuse",
+      "similarity": 0.324776828289032,
+      "topMatch": "RP-1105",
+      "hash": "895df8657ab0dd73a7fe2b65a4f6ea3f6428a1c3f667362b2bc9ca9e7b705be9"
+    },
+    {
+      "id": "LG-0009",
+      "ts": "2026-12-26T07:03:22.795Z",
+      "prev_hash": "3abc62dd1939273ec42447b82072d4b60e5bd719d2291c480edbcd36653821bb",
+      "decision": "WATCH",
+      "finding": "FINDING TITLE: Governance timelock queue can be bypassed via delegatecall to implementation",
+      "similarity": 0.4073881506919861,
+      "topMatch": "RP-1150",
+      "hash": "32d887c11722f7da4baec578964e95eb7bf65095a8aafbd4f00b73d657ff6e8a"
+    },
+    {
+      "id": "LG-0008",
+      "ts": "2026-12-26T06:59:13.308Z",
+      "prev_hash": "02d2e96005cd5aa3adf56ecfcbc75862ec3e3bf29d2bab0adb17e2025db6880f",
+      "decision": "DO NOT FILE",
+      "finding": "Oracle stale price is not checked in liquidate()",
+      "similarity": 0.7005977630615234,
+      "topMatch": "KI-1042",
+      "hash": "3abc62dd1939273ec42447b82072d4b60e5bd719d2291c480edbcd36653821bb"
+    },
+    {
+      "id": "LG-0007",
+      "ts": "2026-12-26T06:30:29.128Z",
+      "prev_hash": "ddadffa630ced28a8c2c5c6f802f8274477a1da4f8fefc8560a0cfebcb73dde5",
+      "decision": "DO NOT FILE",
+      "finding": "Oracle stale price is not checked in liquidate()",
+      "similarity": 0.7005977630615234,
+      "topMatch": "KI-1042",
+      "hash": "02d2e96005cd5aa3adf56ecfcbc75862ec3e3bf29d2bab0adb17e2025db6880f"
+    },
+    {
+      "id": "LG-0006",
+      "ts": "2026-12-26T06:28:20.262Z",
+      "prev_hash": "b4eacaa5a1133d8a5edce44e0e17acefda707f5d902430f8bade17a4bbe73634",
+      "decision": "FILE",
+      "finding": "Fictional test finding ZQX-26A: QR deeplink parser accepts homograph domain in payment address field.",
+      "similarity": 0.2958980202674866,
+      "topMatch": "RP-0871",
+      "hash": "ddadffa630ced28a8c2c5c6f802f8274477a1da4f8fefc8560a0cfebcb73dde5"
+    },
+    {
+      "id": "LG-0005",
+      "ts": "2026-12-26T06:18:38.505Z",
+      "prev_hash": "86b5fe90968190132b7ed9257384e12af2f502b3c67c7efa772f226cfdd40a8f",
+      "decision": "DO NOT FILE",
+      "finding": "Oracle stale price is not checked in liquidate()",
+      "similarity": 0.7006,
+      "topMatch": "KI-1042",
+      "hash": "b4eacaa5a1133d8a5edce44e0e17acefda707f5d902430f8bade17a4bbe73634"
+    },
+    {
+      "id": "LG-0004",
+      "ts": "2026-12-26T05:57:32.271Z",
+      "prev_hash": "79f9078f4027b72a00043fc2a82256f40133a460ede1861cad04cab5ec226bd2",
+      "decision": "DO NOT FILE",
+      "finding": "Oracle stale price is not checked in liquidate()",
+      "similarity": 0.7006,
+      "topMatch": "KI-1042",
+      "hash": "86b5fe90968190132b7ed9257384e12af2f502b3c67c7efa772f226cfdd40a8f"
+    },
+    {
+      "id": "LG-0003",
+      "ts": "2026-12-26T05:50:16.818Z",
+      "prev_hash": "d27b103fee93015afcb53efddec0a8ea98d72a9b3d103e498068ab9d0e6d9108",
+      "decision": "DO NOT FILE",
+      "finding": "Oracle stale price is not checked in liquidate()",
+      "similarity": 0.7005,
+      "topMatch": "KI-1042",
+      "hash": "79f9078f4027b72a00043fc2a82256f40133a460ede1861cad04cab5ec226bd2"
+    },
+    {
+      "id": "LG-0002",
+      "ts": "2026-12-26T05:50:14.045Z",
+      "prev_hash": "55784025dce425f50e1462dbfde7a43ae2bc58450ee8cf639cc4432c93db3f4e",
+      "decision": "WATCH",
+      "finding": "Fee rounding in vault shares lets small deposits extract value",
+      "similarity": 0.7709,
+      "topMatch": "RP-1020",
+      "hash": "d27b103fee93015afcb53efddec0a8ea98d72a9b3d103e498068ab9d0e6d9108"
+    },
+    {
+      "id": "LG-0001",
+      "ts": "2026-12-26T05:50:10.855Z",
+      "prev_hash": "GENESIS",
+      "decision": "FILE",
+      "finding": "Timelock execute can be called twice for the same proposal",
+      "similarity": 0.3607,
+      "topMatch": "RP-0912",
+      "hash": "55784025dce425f50e1462dbfde7a43ae2bc58450ee8cf639cc4432c93db3f4e"
+    }
+  ]
+}
