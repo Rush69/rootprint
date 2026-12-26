@@ -8,18 +8,37 @@ deterministic duplicate gate, then records the decision in an append-only
 SHA-256 hash-chain ledger.
 
 - Live demo: https://rootprint-calsd.sprites.app
+- Code: https://github.com/Rush69/rootprint
+- Demo video (58s): attached to the Hack-mas demo post on X tagging
+  [@flydotio](https://x.com/flydotio) — no separate video URL yet; this line
+  will be replaced with the post link once published.
+- Proof bundle: [`rootprint-proof-bundle.json`](rootprint-proof-bundle.json)
+  is committed in this repo (13 ledger rows exported from the live demo,
+  newest-first) so the hash chain can be verified without the live site —
+  see "Verify the proof bundle" below. Terminal evidence recordings are
+  also in-repo: `terminal-env.cast` (0-keys env check) and
+  `terminal-verify.cast` (verifier run), both asciinema casts of real
+  sessions.
 - Built for Fly.io Hack-mas 2026 (26 Dec 2026 – 1 Jan 2027).
-- Node.js standard library only, zero npm dependencies.
+- Node.js ≥ 18 standard library only, zero npm dependencies.
 
 ## How it works
 
 1. **Capture** — paste a finding (title + root cause).
-2. **Check** — the Sprite queries Pinecone (`llama-text-embed-v2` integrated
-   embeddings) in two namespaces: `__default__` (12 fictional SAMPLE
-   findings) and `user_logged` (findings you logged as FILE). The gate scans
-   **all** top matches: similarity ≥ 0.60 against a `published`/`known-issue`
-   record → **DO NOT FILE**; ≥ 0.60 against your own `filed` record →
-   **WATCH** (already logged); ≥ 0.40 → **WATCH**; otherwise **FILE**.
+2. **Check** — first, an exact-match guard hashes the normalized finding
+   text (NFKC, lowercase, punctuation/whitespace collapsed) and compares it
+   with `findingHash` on logged FILE rows in the ledger; an exact repeat
+   returns **WATCH** at similarity 1.00 immediately (Pinecone upserts are
+   eventually consistent, ~1 min, so this also covers the indexing lag —
+   note that 1.00 is a ledger exact match, not a Pinecone vector score).
+   Otherwise the Sprite queries Pinecone (`llama-text-embed-v2` integrated
+   embeddings, top-3 per namespace) in two namespaces: `__default__` (12
+   fictional SAMPLE findings) and `user_logged` (findings you logged as
+   FILE). The gate scans **all** returned matches: similarity ≥ 0.60 against
+   a `published`/`known-issue` record → **DO NOT FILE**; ≥ 0.60 against
+   your own `filed` record → **WATCH** (already logged); top match ≥ 0.40 →
+   **WATCH**; otherwise **FILE**. Non-finite scores fail closed (502), never
+   FILE. Input text is capped at 4,000 characters.
 3. **Log** — the decision is appended to the hash-chain ledger. FILE /
    FILE (OVERRIDE) decisions also upsert the finding into the `user_logged`
    Pinecone namespace with status `filed` (never `published`/`known-issue`),
@@ -54,11 +73,23 @@ SHA-256 hash-chain ledger.
 - The SHA-256 hash chain detects accidental corruption or single-row edits
   via the exported JSON, but is not externally anchored or signed; a Sprite
   root owner could rewrite history and recompute all hashes.
-- Runtime key check inspects process environment variable names matching
-  secret/provider patterns (no Pinecone key in Sprite env), not the entire
-  host filesystem or platform-injected tokens. `RP_GW_URL` holds an internal
-  `sprite.internal` gateway URL (not an API key), so it is intentionally not
-  counted by the key check.
+- Runtime key check (`keysOnSprite()` in `server.js`, surfaced in
+  `/api/health` and every check response) counts process environment
+  variable **names** matching exactly
+  `/PINECONE|NEBIUS|API[_-]?KEY|SECRET|TOKEN|PRIVATE[_-]?KEY|^AWS_/i`.
+  It does not inspect the host filesystem or platform-injected tokens.
+  `RP_GW_URL` holds an internal `sprite.internal` gateway URL (not an API
+  key) and does not match that regex, so it is intentionally not counted.
+  Reproduce the demo's 0-keys check yourself (names only, values never
+  printed):
+
+  ```sh
+  fly sprites exec -s rootprint -- sh -c \
+    'env | cut -d= -f1 | grep -ciE "PINECONE|NEBIUS|API[_-]?KEY|SECRET|TOKEN|PRIVATE[_-]?KEY|^AWS_"'
+  # expected output: 0
+  ```
+
+  The recorded session is `terminal-env.cast` in this repo.
 - Duplicate gating uses deterministic cosine thresholds calibrated to
   llama-text-embed-v2 on 12 fictional sample records, with no LLM reranking;
   heavy paraphrasing or keyword stuffing can shift scores across thresholds.
@@ -73,15 +104,31 @@ SHA-256 hash-chain ledger.
   part of the 25-record quota).
   Sample corpus stays read-only fictional data; never paste unpublished real
   findings into the public demo.
+- Rate limits, daily counters, override quota, and pending `checkId`s are
+  in-memory state in a single Node.js process: they reset on restart, and
+  the design does not scale to multiple replicas without shared state.
+  The ledger file (`ledger.jsonl`, runtime state, not committed) is the
+  only durable store besides Pinecone.
+- "Hours saved" in the Report tab is a MODELED estimate (labelled as such
+  in the UI), not measured data; ledger counts and verdicts are REAL.
+- This is a scoped Hack-mas MVP, verified end-to-end on a phone — not a
+  production service. No auth, no multi-user isolation, no external
+  anchoring of the ledger (see above).
 
 ## Verify the proof bundle
 
-Export `rootprint-proof-bundle.json` from the Report tab (rows are
-newest-first; the verifier reverses them), then:
+Use the committed [`rootprint-proof-bundle.json`](rootprint-proof-bundle.json)
+in this repo, or export a fresh one from the Report tab (rows are
+newest-first; the verifier reverses them). Save this snippet as `verify.js`:
 
 ```js
 const fs = require("fs"), crypto = require("crypto");
-const b = JSON.parse(fs.readFileSync("rootprint-proof-bundle.json", "utf8"));
+const file = process.argv[2] || "rootprint-proof-bundle.json";
+const b = JSON.parse(fs.readFileSync(file, "utf8"));
+if (!Array.isArray(b.ledger_append_only) || b.ledger_append_only.length === 0) {
+  console.error("FAILED: bundle has no ledger rows");
+  process.exit(1);
+}
 const rows = [...b.ledger_append_only].reverse();
 let prev = "GENESIS", ok = true;
 for (const r of rows) {
@@ -99,15 +146,39 @@ console.log(ok ? "VERIFIED" : "FAILED", rows.length, "rows");
 process.exit(ok ? 0 : 1);
 ```
 
+Run it against the in-repo bundle (or pass any exported bundle path):
+
+```sh
+node verify.js rootprint-proof-bundle.json
+# LG-0001 { chainOk: true, hashOk: true }
+# ... one line per row ...
+# VERIFIED 13 rows        (exit code 0; FAILED / empty bundle -> exit 1)
+```
+
 Note: hashing uses Node `JSON.stringify` byte semantics (row key order as
 exported, no spaces, raw UTF-8); default Python `json.dumps` will not
-reproduce it. Do not reorder keys before hashing.
+reproduce it. Do not reorder keys before hashing. The recorded verifier
+session is `terminal-verify.cast` in this repo.
 
 ## Self-host
 
-Requires a Fly.io Sprite with a Pinecone connector named with prefix
-`rootprint`. Set the connector gateway URL in the Sprite service env as
-`RP_GW_URL` (never commit the real connector ID to source/repo), e.g.
+Requirements: **Node.js ≥ 18** (uses global `fetch`, `AbortSignal.timeout`,
+`crypto.randomUUID`; zero npm dependencies, nothing to install) and a
+Fly.io Sprite with a Pinecone connector named with prefix `rootprint`.
+
+Pinecone index (create manually first — the app seeds records but does
+**not** create the index):
+
+| Setting | Value |
+|---|---|
+| Index name | `rootprint-mem` |
+| Type | Serverless (demo: aws / us-east-1, free tier) |
+| Embedding | Integrated `llama-text-embed-v2`, field map: `text` |
+| Namespaces | `__default__` (12 fictional SAMPLE findings, seeded on first check), `user_logged` (your FILE decisions, cap 25) |
+| Record fields | `_id`, `text` (embedded), `title`, `root_cause`, `severity`, `program_type`, `status` (`known-issue`/`published`/`filed`/`watch`), `date`, `sample` (`"true"`/`"false"`) |
+
+Set the connector gateway URL in the Sprite service env as `RP_GW_URL`
+(never commit the real connector ID to source/repo), e.g.
 `fly sprites services register -s <sprite> http --port 8080 --cwd /home/sprite/rootprint-app -e RP_GW_URL=<gateway-url> -- node server.js`
 (`-e/--env KEY=value` verified against `flyctl sprites services register --help`). Then:
 
@@ -115,7 +186,3 @@ Requires a Fly.io Sprite with a Pinecone connector named with prefix
 node server.js        # listens on :8080
 node test.js          # regression tests, no network needed
 ```
-
-Create the Pinecone index `rootprint-mem` manually first (integrated
-`llama-text-embed-v2`, serverless); only the 12 sample findings seed
-automatically on first check — seed does not create the index.
