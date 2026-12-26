@@ -9,9 +9,7 @@ SHA-256 hash-chain ledger.
 
 - Live demo: https://rootprint-calsd.sprites.app
 - Code: https://github.com/Rush69/rootprint
-- Demo video (58s): attached to the Hack-mas demo post on X tagging
-  [@flydotio](https://x.com/flydotio) — no separate video URL yet; this line
-  will be replaced with the post link once published.
+- Demo video (58s): https://x.com/rico9494/status/2136738700205891769 (Hack-mas demo post tagging [@flydotio](https://x.com/flydotio))
 - Proof bundle: [`rootprint-proof-bundle.json`](rootprint-proof-bundle.json)
   is committed in this repo (13 ledger rows exported from the live demo,
   newest-first) so the hash chain can be verified without the live site —
@@ -19,7 +17,7 @@ SHA-256 hash-chain ledger.
   also in-repo: `terminal-env.cast` (0-keys env check) and
   `terminal-verify.cast` (verifier run), both asciinema casts of real
   sessions.
-- Built for Fly.io Hack-mas 2026 (26 Dec 2026 – 1 Jan 2027).
+- Built for Fly.io Hack-mas 2026 (26 Dec 2026 – 1 Jan 2027 PT; submission deadline 1 Jan 2027 PT = 2 Jan 2027 14:59 WIB).
 - Node.js ≥ 18 standard library only, zero npm dependencies.
 
 ## How it works
@@ -27,42 +25,35 @@ SHA-256 hash-chain ledger.
 1. **Capture** — paste a finding (title + root cause).
 2. **Check** — first, an exact-match guard hashes the normalized finding
    text (NFKC, lowercase, punctuation/whitespace collapsed) and compares it
-   with `findingHash` on logged FILE rows in the ledger; an exact repeat
+   with `findingHash` on logged FILE / FILE (OVERRIDE) rows in the ledger; an exact repeat
    returns **WATCH** at similarity 1.00 immediately (Pinecone upserts are
    eventually consistent, ~1 min, so this also covers the indexing lag —
    note that 1.00 is a ledger exact match, not a Pinecone vector score).
    Otherwise the Sprite queries Pinecone (`llama-text-embed-v2` integrated
    embeddings, top-3 per namespace) in two namespaces: `__default__` (12
-   fictional SAMPLE findings) and `user_logged` (findings you logged as
-   FILE). The gate scans **all** returned matches: similarity ≥ 0.60 against
-   a `published`/`known-issue` record → **DO NOT FILE**; ≥ 0.60 against
-   your own `filed` record → **WATCH** (already logged); top match ≥ 0.40 →
-   **WATCH**; otherwise **FILE**. Non-finite scores fail closed (502), never
+   fictional SAMPLE findings) and `user_logged` (findings logged as FILE / FILE (OVERRIDE), plus filed sample records in `__default__`). Cosine similarity gate scans **all** returned matches (top-3 per namespace, up to 6 total), priority: ≥ 0.60 against a `published`/`known-issue` record → **DO NOT FILE**; else ≥ 0.60 against a `filed` record (sample or user_logged) → **WATCH** (already logged); else top match ≥ 0.40 → **WATCH**; otherwise **FILE**. Non-finite scores fail closed (502), never
    FILE. Input text is capped at 4,000 characters.
 3. **Log** — the decision is appended to the hash-chain ledger. FILE /
    FILE (OVERRIDE) decisions also upsert the finding into the `user_logged`
    Pinecone namespace with status `filed` (never `published`/`known-issue`),
-   capped at 25 records, so re-checking the same root cause returns WATCH:
-   Rootprint remembers (up to the 25-record demo cap).
+   capped at 25 records in the shared public namespace, so re-checking the same root cause normally returns WATCH — except a FILE (OVERRIDE) that originated from DO NOT FILE still returns DO NOT FILE on re-check, because the published/known-issue rule outranks filed. Exact same text returns WATCH via ledger hash guard (see Check).
 4. **Report** — real ledger counts, modeled hours saved, runtime key check,
    and a downloadable proof bundle (JSON).
 
 ## Security posture
 
-- No API keys in code or Sprite env; Pinecone is reached only through the
-  Sprites gateway (`sprite.internal`, unreachable from the internet).
+- No provider API key env vars matching the runtime regex (below) in code or Sprite env; Pinecone auth is injected by Fly's Sprites connector gateway outside the Sprite container — the app only calls internal `sprite.internal` gateway URL, unreachable from internet.
 - `/api/log` requires a server-issued, single-use `checkId` from a real
   `/api/check`; similarity/topMatch are server-owned, decisions allowlisted
   and bound to the check verdict (mismatch → 400, checkId not consumed).
 - 16 KB body cap, JSON content-type required, Origin check, per-IP rate
   limit (10 checks/min/IP), global concurrency (4) + daily caps (300 checks,
-  5 overrides; both refunded on gateway/append failure), security headers
-  (CSP, nosniff, frame deny), static path traversal guards, ledger fails
+  5 overrides; both refunded on gateway/append failure), security headers (CSP with `'unsafe-inline'` for single-file inline script/style, nosniff, frame deny), static path traversal guards, ledger fails
   closed on corruption (never silently resets), fsync on append.
 
 ## Honest disclosures
 
-- Hosted demo runs on Fly.io free welcome credit (expires 2 Jan 2027, no
+- Hosted demo runs on Fly.io free welcome credit (expires 2 Jan 2027 WIB, no
   card on file) and Pinecone free tier; if suspended during judging, see the
   recorded demo, sample proof bundle JSON, and zero-dependency self-host
   instructions below.
@@ -86,19 +77,18 @@ SHA-256 hash-chain ledger.
   ```sh
   fly sprites exec -s rootprint -- sh -c \
     'env | cut -d= -f1 | grep -ciE "PINECONE|NEBIUS|API[_-]?KEY|SECRET|TOKEN|PRIVATE[_-]?KEY|^AWS_"'
-  # expected output: 0
+  # expected output: 0 (grep -c prints 0; exit status may be 1 when no lines match — that is expected)
   ```
 
   The recorded session is `terminal-env.cast` in this repo.
-- Duplicate gating uses deterministic cosine thresholds calibrated to
+- Duplicate gating uses deterministic cosine thresholds heuristically set against
   llama-text-embed-v2 on 12 fictional sample records, with no LLM reranking;
   heavy paraphrasing or keyword stuffing can shift scores across thresholds.
   This is a deterministic gate, not LLM reasoning or self-learning.
 - The Pinecone connector URL points to Fly's internal sprite.internal
   gateway (unreachable outside the Sprite) and ledger writes assume a single
   Node.js process.
-- User memory: only FILE decisions enter the `user_logged` namespace, always
-  with status `filed`, capped at 25 records, bound to a single-use checkId
+- User memory: only FILE and FILE (OVERRIDE) decisions enter the `user_logged` namespace, always with status `filed`, capped at 25 records shared across all public-demo visitors (after cap, new FILEs are logged to ledger but no longer stored in Pinecone memory until manually cleaned), bound to a single-use checkId
   whose verdict must match the logged decision (FILE (OVERRIDE) only from a
   DO NOT FILE/WATCH verdict, max 5 overrides/day, so overrides can consume
   part of the 25-record quota).
@@ -109,8 +99,7 @@ SHA-256 hash-chain ledger.
   the design does not scale to multiple replicas without shared state.
   The ledger file (`ledger.jsonl`, runtime state, not committed) is the
   only durable store besides Pinecone.
-- "Hours saved" in the Report tab is a MODELED estimate (labelled as such
-  in the UI), not measured data; ledger counts and verdicts are REAL.
+- "Hours saved" = blocked duplicates (DO NOT FILE count) × ~30 min each, MODELED estimate labelled in UI, not measured; ledger counts/verdicts REAL.
 - This is a scoped Hack-mas MVP, verified end-to-end on a phone — not a
   production service. No auth, no multi-user isolation, no external
   anchoring of the ledger (see above).
@@ -119,7 +108,7 @@ SHA-256 hash-chain ledger.
 
 Use the committed [`rootprint-proof-bundle.json`](rootprint-proof-bundle.json)
 in this repo, or export a fresh one from the Report tab (rows are
-newest-first; the verifier reverses them). Save this snippet as `verify.js`:
+newest-first; the verifier reverses them). Inline verifier snippet — not committed as a separate file; save it as `verify.js`:
 
 ```js
 const fs = require("fs"), crypto = require("crypto");
@@ -133,7 +122,7 @@ const rows = [...b.ledger_append_only].reverse();
 let prev = "GENESIS", ok = true;
 for (const r of rows) {
   // Hash the whole row except `hash` itself, in file key order. This covers
-  // newer fields (e.g. `findingHash` on FILE rows since v9) automatically;
+  // newer fields (e.g. `findingHash`, SHA-256 of normalized finding text on FILE / FILE (OVERRIDE) rows) automatically;
   // a fixed field list would fail those rows.
   const {hash, ...body} = r;
   const h = crypto.createHash("sha256").update(JSON.stringify(body)).digest("hex");
@@ -173,12 +162,11 @@ Pinecone index (create manually first — the app seeds records but does
 |---|---|
 | Index name | `rootprint-mem` |
 | Type | Serverless (demo: aws / us-east-1, free tier) |
-| Embedding | Integrated `llama-text-embed-v2`, field map: `text` |
+| Embedding | Integrated `llama-text-embed-v2`, cosine metric, field map: `text` → `text` |
 | Namespaces | `__default__` (12 fictional SAMPLE findings, seeded on first check), `user_logged` (your FILE decisions, cap 25) |
 | Record fields | `_id`, `text` (embedded), `title`, `root_cause`, `severity`, `program_type`, `status` (`known-issue`/`published`/`filed`/`watch`), `date`, `sample` (`"true"`/`"false"`) |
 
-Set the connector gateway URL in the Sprite service env as `RP_GW_URL`
-(never commit the real connector ID to source/repo), e.g.
+Set connector gateway URL in Sprite service env as `RP_GW_URL`, format `http://<connector>.sprite.internal` (obtain from Fly Sprites connector setup for your Sprite; never commit real connector ID). Without `RP_GW_URL`, `node server.js` serves static UI only and `/api/check` + `/api/health` Pinecone calls return 502. Clone/copy app to `/home/sprite/rootprint-app` on Sprite, e.g.
 `fly sprites services register -s <sprite> http --port 8080 --cwd /home/sprite/rootprint-app -e RP_GW_URL=<gateway-url> -- node server.js`
 (`-e/--env KEY=value` verified against `flyctl sprites services register --help`). Then:
 
